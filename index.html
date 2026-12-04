@@ -242,6 +242,9 @@
     .toc-item:active {
       background: rgba(242, 214, 228, 0.35);
     }
+    .centrado {
+    text-align: center;
+    }
   </style>
 </head>
 <body>
@@ -334,7 +337,7 @@
     const sectionTitles = [
       "Portada",
       "Dedicatoria",
-      "Bendito amor",
+      "Hoy el día te queda bien",
       "Y Dios te hizo mujer",
       "Mujer fenomenal",
       "Te estaba esperando"
@@ -386,8 +389,10 @@
 <head><title>Portada</title><link rel="stylesheet" href="style.css"/></head>
 <body>
   <div class="cover">
-    <h1>Versos para ti</h1>
-    <p>Un libro breve para leer despacio</p>
+    <p class="centrado">Que nunca se te acaben los sueños,</p>
+    <p class="centrado">ni te falten caminos para alcanzarlos.</p>
+    <p class="centrado">Yo quiero seguir viendo cómo el mundo</p>
+    <p class="centrado">se te queda pequeño.</p>
   </div>
 </body>
 </html>`);
@@ -408,25 +413,19 @@
 
       oebps.file("poema1.xhtml", `<?xml version="1.0" encoding="UTF-8"?>
 <html xmlns="http://www.w3.org/1999/xhtml">
-<head><title>Bendito amor</title><link rel="stylesheet" href="style.css"/></head>
+<head><title>Hoy el día te queda bien</title><link rel="stylesheet" href="style.css"/></head>
 <body>
-  <h2>Bendito amor</h2>
-  <p class="stanza">Bendito sea el año, el punto, el día,<br/>
-  la estación, el lugar, el mes, la hora<br/>
-  y el país, en el cual su encantadora<br/>
-  mirada encadenose al alma mía.</p>
+  <h2>Hoy el día te queda bien</h2>
+  <p class="stanza">Hoy el día te queda bien,<br/>
+  como la certeza de lo que costó y se logró.<br/>
+  Admiro tu constancia quieta,<br/>
+  la ternura con que iluminas lo difícil,</p>
+  y ese orgullo limpio que traes en los ojos.</p>
 
-  <p class="stanza">Bendita la dulcísima porfía<br/>
-  de entregarme a ese amor que en mi alma mora,<br/>
-  y el arco y las saetas, de que ahora<br/>
-  las llagas siento abiertas todavía.</p>
-
-  <p class="stanza">Benditas las palabras con que canto<br/>
-  el nombre de mi amada; y mi tormento,<br/>
-  mis ansias, mis suspiros y mi llanto.<br/>
-  Y benditos mis versos y mi arte<br/>
-  pues la ensalzan, y, en fin, mi pensamiento,<br/>
-  puesto que ella tan sólo lo comparte.</p>
+  <p class="stanza">No es solo el diploma lo que hoy te corona:<br/>
+  es todo lo que creciste sin soltarte.<br/>
+  Aquí estoy, mirándote en silencio,<br/>
+  amándote y celebrándote.</p>
 </body>
 </html>`);
 
