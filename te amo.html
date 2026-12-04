@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Para ti</title>
+  <!-- Librerías para leer y renderizar EPUB en el navegador -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/epubjs@0.3.93/dist/epub.min.js"></script>
+  <style>
+    :root {
+      --bg: #ffffff;
+      --ink: #1a1a1a;
+      --muted: #767676;
+      --border: #ebebeb;
+      --accent: #111111;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      height: 100dvh;
+      width: 100%;
+      overflow: hidden;
+      background-color: var(--bg);
+      color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    /* Estructura principal del lector */
+    .reader-shell {
+      display: flex;
+      flex-direction: column;
+      height: 100dvh;
+      max-width: 640px;
+      margin: 0 auto;
+      background: var(--bg);
+      position: relative;
+    }
+
+    /* Barra superior minimalista */
+    .top-bar {
+      height: 52px;
+      padding: 0 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+      z-index: 10;
+      background: var(--bg);
+    }
+
+    .icon-btn {
+      background: none;
+      border: none;
+      color: var(--ink);
+      font-size: 14px;
+      padding: 8px 10px;
+      cursor: pointer;
+      border-radius: 6px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .icon-btn:active {
+      background: #f4f4f4;
+    }
+
+    .book-title {
+      font-family: Georgia, serif;
+      font-size: 15px;
+      font-weight: normal;
+      color: var(--ink);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 45%;
+    }
+
+    .controls-group {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+    }
+
+    /* Área de lectura del EPUB */
+    #viewer {
+      flex: 1;
+      width: 100%;
+      overflow: hidden;
+      position: relative;
+      background: var(--bg);
+    }
+
+    /* Barra inferior de navegación */
+    .bottom-bar {
+      height: 50px;
+      padding: 0 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-top: 1px solid var(--border);
+      flex-shrink: 0;
+      background: var(--bg);
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .nav-btn {
+      background: none;
+      border: none;
+      color: var(--ink);
+      font-size: 14px;
+      padding: 8px 12px;
+      cursor: pointer;
+    }
+
+    .nav-btn:disabled {
+      color: #cccccc;
+      cursor: default;
+    }
+
+    /* Panel lateral del Índice */
+    .toc-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.25);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+      z-index: 20;
+    }
+
+    .toc-overlay.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .toc-drawer {
+      position: fixed;
+      top: 0;
+      left: 0;
+      bottom: 0;
+      width: 80%;
+      max-width: 300px;
+      background: var(--bg);
+      border-right: 1px solid var(--border);
+      transform: translateX(-100%);
+      transition: transform 0.25s ease;
+      z-index: 30;
+      display: flex;
+      flex-direction: column;
+      padding: 20px 0;
+    }
+
+    .toc-drawer.open {
+      transform: translateX(0);
+    }
+
+    .toc-header {
+      padding: 0 20px 14px;
+      border-bottom: 1px solid var(--border);
+      font-family: Georgia, serif;
+      font-size: 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .toc-list {
+      list-style: none;
+      overflow-y: auto;
+      flex: 1;
+      padding: 8px 0;
+    }
+
+    .toc-item {
+      padding: 13px 20px;
+      font-family: Georgia, serif;
+      font-size: 15px;
+      color: var(--ink);
+      cursor: pointer;
+      border-bottom: 1px solid #f7f7f7;
+    }
+
+    .toc-item:active {
+      background: #f5f5f5;
+    }
+
+    /* Aviso discreto cuando se muestra el EPUB de ejemplo */
+    .demo-badge {
+      position: fixed;
+      bottom: 58px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #f5f5f5;
+      color: #555555;
+      border: 1px solid #e0e0e0;
+      font-size: 11px;
+      padding: 5px 12px;
+      border-radius: 20px;
+      white-space: nowrap;
+      z-index: 15;
+      display: none;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="reader-shell">
+    <!-- Barra superior -->
+    <header class="top-bar">
+      <button class="icon-btn" id="openToc" aria-label="Índice">☰ Índice</button>
+      <h1 class="book-title" id="bookTitle">Para ti</h1>
+      <div class="controls-group">
+        <button class="icon-btn" id="fontDown" aria-label="Reducir letra">A-</button>
+        <button class="icon-btn" id="fontUp" aria-label="Aumentar letra">A+</button>
+        <button class="icon-btn" id="downloadBtn" title="Guardar EPUB">↓</button>
+      </div>
+    </header>
+
+    <!-- Contenedor donde se dibuja el libro EPUB -->
+    <main id="viewer"></main>
+
+    <!-- Etiqueta visible solo mientras no exista libro.epub en el repositorio -->
+    <div class="demo-badge" id="demoBadge">Vista de ejemplo · Sube tu libro.epub</div>
+
+    <!-- Barra inferior -->
+    <footer class="bottom-bar">
+      <button class="nav-btn" id="prevBtn">‹ Anterior</button>
+      <span id="chapterLabel">Portada</span>
+      <button class="nav-btn" id="nextBtn">Siguiente ›</button>
+    </footer>
+  </div>
+
+  <!-- Menú desplegable de capítulos/poemas -->
+  <div class="toc-overlay" id="tocOverlay"></div>
+  <aside class="toc-drawer" id="tocDrawer">
+    <div class="toc-header">
+      <span>Contenido</span>
+      <button class="icon-btn" id="closeToc">✕</button>
+    </div>
+    <ul class="toc-list" id="tocList"></ul>
+  </aside>
+
+  <script>
+    let book, rendition;
+    let currentFontSize = 105; // porcentaje base
+    let epubBlobUrl = null;
+    let isDemo = false;
+
+    const viewerEl = document.getElementById("viewer");
+    const tocDrawer = document.getElementById("tocDrawer");
+    const tocOverlay = document.getElementById("tocOverlay");
+    const tocList = document.getElementById("tocList");
+    const chapterLabel = document.getElementById("chapterLabel");
+
+    // Genera un archivo EPUB real en memoria si aún no has subido libro.epub
+    async function createDemoEpub() {
+      const zip = new JSZip();
+      zip.file("mimetype", "application/epub+zip", { compression: "STORE" });
+
+      zip.folder("META-INF").file("container.xml", `<?xml version="1.0" encoding="UTF-8"?>
+<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">
+  <rootfiles>
+    <rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/>
+  </rootfiles>
+</container>`);
+
+      const oebps = zip.folder("OEBPS");
+
+      oebps.file("style.css", `
+        body {
+          background: #ffffff;
+          color: #1a1a1a;
+          font-family: Georgia, "Times New Roman", serif;
+          text-align: left;
+          line-height: 1.8;
+          margin: 0;
+          padding: 12px 6px;
+        }
+        .cover {
+          margin-top: 28%;
+        }
+        .cover h1 {
+          font-size: 1.8em;
+          font-weight: normal;
+          margin-bottom: 0.4em;
+        }
+        .cover p {
+          color: #666666;
+          font-size: 0.95em;
+        }
+        .dedication {
+          margin-top: 25%;
+          font-style: italic;
+          color: #444444;
+        }
+        h2 {
+          font-size: 1.15em;
+          font-weight: normal;
+          color: #555555;
+          margin-bottom: 1.4em;
+        }
+        p.stanza {
+          margin: 0 0 1.2em 0;
+        }
+      `);
+
+      oebps.file("portada.xhtml", `<?xml version="1.0" encoding="UTF-8"?>
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head><title>Portada</title><link rel="stylesheet" href="style.css"/></head>
+<body>
+  <div class="cover">
+    <h1>Versos para ti</h1>
+    <p>Un libro breve para leer despacio</p>
+  </div>
+</body>
+</html>`);
+
+      oebps.file("dedicatoria.xhtml", `<?xml version="1.0" encoding="UTF-8"?>
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head><title>Dedicatoria</title><link rel="stylesheet" href="style.css"/></head>
+<body>
+  <div class="dedication">
+    <p>Para ti,<br/>porque incluso en silencio<br/>sigues siendo mi lugar favorito.</p>
+  </div>
+</body>
+</html>`);
+
+      oebps.file("poema1.xhtml", `<?xml version="1.0" encoding="UTF-8"?>
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head><title>I. Lo que cabe en tus manos</title><link rel="stylesheet" href="style.css"/></head>
+<body>
+  <h2>I. Lo que cabe en tus manos</h2>
+  <p class="stanza">No hacen falta grandes promesas<br/>cuando basta verte llegar<br/>para que el día entero<br/>encuentre su sitio.</p>
+  <p class="stanza">Todo lo demás es ruido;<br/>lo verdadero empieza<br/>en la calma de tu voz.</p>
+</body>
+</html>`);
+
+      oebps.file("poema2.xhtml", `<?xml version="1.0" encoding="UTF-8"?>
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head><title>II. Antes de dormir</title><link rel="stylesheet" href="style.css"/></head>
+<body>
+  <h2>II. Antes de dormir</h2>
+  <p class="stanza">Guardo tu nombre al final de la noche<br/>como quien cierra la ventana<br/>para que no se escape el calor.</p>
+  <p class="stanza">Mañana volveré a buscarte<br/>en las cosas más simples.</p>
+</body>
+</html>`);
+
+      oebps.file("nav.xhtml", `<?xml version="1.0" encoding="UTF-8"?>
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops">
+<head><title>Índice</title></head>
+<body>
+  <nav epub:type="toc">
+    <ol>
+      <li><a href="portada.xhtml">Portada</a></li>
+      <li><a href="dedicatoria.xhtml">Dedicatoria</a></li>
+      <li><a href="poema1.xhtml">I. Lo que cabe en tus manos</a></li>
+      <li><a href="poema2.xhtml">II. Antes de dormir</a></li>
+    </ol>
+  </nav>
+</body>
+</html>`);
+
+      oebps.file("content.opf", `<?xml version="1.0" encoding="UTF-8"?>
+<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="uid">
+  <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
+    <dc:identifier id="uid">poemario-ejemplo-01</dc:identifier>
+    <dc:title>Versos para ti</dc:title>
+    <dc:language>es</dc:language>
+  </metadata>
+  <manifest>
+    <item id="css" href="style.css" media-type="text/css"/>
+    <item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>
+    <item id="portada" href="portada.xhtml" media-type="application/xhtml+xml"/>
+    <item id="dedicatoria" href="dedicatoria.xhtml" media-type="application/xhtml+xml"/>
+    <item id="poema1" href="poema1.xhtml" media-type="application/xhtml+xml"/>
+    <item id="poema2" href="poema2.xhtml" media-type="application/xhtml+xml"/>
+  </manifest>
+  <spine>
+    <itemref idref="portada"/>
+    <itemref idref="dedicatoria"/>
+    <itemref idref="poema1"/>
+    <itemref idref="poema2"/>
+  </spine>
+</package>`);
+
+      return await zip.generateAsync({ type: "arraybuffer" });
+    }
+
+    async function initReader() {
+      let bookData;
+
+      try {
+        // 1. Intenta cargar tu archivo real "libro.epub" desde GitHub Pages
+        const response = await fetch("./libro.epub");
+        if (!response.ok) throw new Error("No existe libro.epub aún");
+        bookData = await response.arrayBuffer();
+      } catch (e) {
+        // 2. Si aún no existe, carga el EPUB de ejemplo
+        isDemo = true;
+        document.getElementById("demoBadge").style.display = "block";
+        bookData = await createDemoEpub();
+      }
+
+      const blob = new Blob([bookData], { type: "application/epub+zip" });
+      epubBlobUrl = URL.createObjectURL(blob);
+
+      book = ePub(bookData);
+
+      rendition = book.renderTo("viewer", {
+        width: viewerEl.clientWidth,
+        height: viewerEl.clientHeight,
+        flow: "paginated",
+        spread: "none"
+      });
+
+      // Estilo editorial limpio: fondo blanco, Georgia, alineado a la izquierda
+      rendition.themes.default({
+        "body": {
+          "background": "#ffffff !important",
+          "color": "#1a1a1a !important",
+          "font-family": "Georgia, 'Times New Roman', serif !important",
+          "text-align": "left !important",
+          "padding": "18px 22px !important"
+        }
+      });
+
+      rendition.themes.fontSize(currentFontSize + "%");
+      await rendition.display();
+
+      // Cargar título del libro
+      const meta = await book.loaded.metadata;
+      if (meta && meta.title) {
+        document.getElementById("bookTitle").textContent = meta.title;
+        document.title = meta.title;
+      }
+
+      // Cargar Índice de poemas
+      const nav = await book.loaded.navigation;
+      const tocMap = {};
+      nav.toc.forEach(item => {
+        tocMap[item.href.split("#")[0]] = item.label.trim();
+        const li = document.createElement("li");
+        li.className = "toc-item";
+        li.textContent = item.label.trim();
+        li.onclick = () => {
+          rendition.display(item.href);
+          toggleToc(false);
+        };
+        tocList.appendChild(li);
+      });
+
+      // Actualizar nombre del poema actual al pasar de página
+      rendition.on("relocated", (location) => {
+        const href = location.start.href.split("#")[0];
+        if (tocMap[href]) {
+          chapterLabel.textContent = tocMap[href];
+        }
+      });
+
+      // Gestos táctiles (deslizar dedo o tocar bordes) dentro del libro
+      rendition.hooks.content.register((contents) => {
+        const doc = contents.document;
+        let startX = 0;
+
+        doc.addEventListener("touchstart", (e) => {
+          startX = e.changedTouches[0].screenX;
+        }, { passive: true });
+
+        doc.addEventListener("touchend", (e) => {
+          const endX = e.changedTouches[0].screenX;
+          const diff = endX - startX;
+
+          if (Math.abs(diff) > 40) {
+            if (diff < 0) rendition.next();
+            else rendition.prev();
+          } else {
+            // Toque en el borde izquierdo o derecho
+            const width = window.innerWidth;
+            if (endX < width * 0.25) rendition.prev();
+            else if (endX > width * 0.75) rendition.next();
+          }
+        }, { passive: true });
+      });
+    }
+
+    // Controles de interfaz
+    document.getElementById("prevBtn").onclick = () => rendition && rendition.prev();
+    document.getElementById("nextBtn").onclick = () => rendition && rendition.next();
+
+    document.getElementById("fontUp").onclick = () => {
+      if (currentFontSize < 140) {
+        currentFontSize += 10;
+        rendition.themes.fontSize(currentFontSize + "%");
+      }
+    };
+
+    document.getElementById("fontDown").onclick = () => {
+      if (currentFontSize > 85) {
+        currentFontSize -= 10;
+        rendition.themes.fontSize(currentFontSize + "%");
+      }
+    };
+
+    document.getElementById("downloadBtn").onclick = () => {
+      if (!epubBlobUrl) return;
+      const a = document.createElement("a");
+      a.href = epubBlobUrl;
+      a.download = "libro.epub";
+      a.click();
+    };
+
+    function toggleToc(open) {
+      tocDrawer.classList.toggle("open", open);
+      tocOverlay.classList.toggle("open", open);
+    }
+
+    document.getElementById("openToc").onclick = () => toggleToc(true);
+    document.getElementById("closeToc").onclick = () => toggleToc(false);
+    tocOverlay.onclick = () => toggleToc(false);
+
+    window.addEventListener("resize", () => {
+      if (rendition) {
+        rendition.resize(viewerEl.clientWidth, viewerEl.clientHeight);
+      }
+    });
+
+    initReader();
+  </script>
+</body>
+</html>
