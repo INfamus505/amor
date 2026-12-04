@@ -11,7 +11,7 @@
       --ink: #2b2428;
       --muted: #7a6872;
       --border: rgba(168, 134, 152, 0.22);
-      --glass: rgba(255, 252, 253, 0.65);
+      --glass: rgba(255, 252, 253, 0.72);
     }
 
     * {
@@ -135,7 +135,6 @@
       gap: 2px;
     }
 
-    /* Área de lectura con scroll vertical fluido */
     #viewer {
       flex: 1;
       width: 100%;
@@ -247,7 +246,6 @@
 </head>
 <body>
 
-  <!-- Lirios difuminados en tonos pastel -->
   <div class="lily-backdrop" aria-hidden="true">
     <svg class="lily-art lily-top-right" viewBox="0 0 240 240" fill="none" xmlns="http://www.w3.org/2000/svg">
       <defs>
@@ -333,6 +331,15 @@
     let spineItems = [];
     let currentSpineIndex = 0;
 
+    const sectionTitles = [
+      "Portada",
+      "Dedicatoria",
+      "Bendito amor",
+      "Y Dios te hizo mujer",
+      "Mujer fenomenal",
+      "Te estaba esperando"
+    ];
+
     const viewerEl = document.getElementById("viewer");
     const tocDrawer = document.getElementById("tocDrawer");
     const tocOverlay = document.getElementById("tocOverlay");
@@ -341,8 +348,7 @@
     const prevBtn = document.getElementById("prevBtn");
     const nextBtn = document.getElementById("nextBtn");
 
-    // Construye el EPUB completo en memoria (y permite descargarlo con el botón ↓)
-    async function createBookEpub() {
+    async function createEmbeddedEpub() {
       const zip = new JSZip();
       zip.file("mimetype", "application/epub+zip", { compression: "STORE" });
 
@@ -368,20 +374,9 @@
         .cover { margin-top: 26%; }
         .cover h1 { font-size: 1.9em; font-weight: normal; color: #3d2c35; margin-bottom: 0.45em; }
         .cover p { color: #7d6873; font-size: 0.98em; font-style: italic; }
-        .dedication {
-          margin-top: 4%;
-          font-style: italic;
-          color: #4d3b44;
-          line-height: 1.82;
-        }
-        .dedication p {
-          margin: 0 0 1.25em 0;
-        }
-        .dedication-close {
-          margin-top: 1.5em;
-          font-weight: bold;
-          color: #3d2c35;
-        }
+        .dedication { margin-top: 5%; font-style: italic; color: #4d3b44; line-height: 1.82; }
+        .dedication p { margin: 0 0 1.25em 0; }
+        .dedication-close { margin-top: 1.5em; font-weight: bold; color: #3d2c35; }
         h2 { font-size: 1.22em; font-weight: normal; color: #5c4352; margin-bottom: 1.4em; }
         p.stanza { margin: 0 0 1.3em 0; }
       `);
@@ -549,7 +544,7 @@
       oebps.file("content.opf", `<?xml version="1.0" encoding="UTF-8"?>
 <package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="uid">
   <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
-    <dc:identifier id="uid">poemario-amado-2026-v2</dc:identifier>
+    <dc:identifier id="uid">poemario-amado-2026-v3</dc:identifier>
     <dc:title>Versos para ti</dc:title>
     <dc:language>es</dc:language>
   </metadata>
@@ -579,20 +574,20 @@
     function updateNavButtons() {
       prevBtn.disabled = currentSpineIndex <= 0;
       nextBtn.disabled = currentSpineIndex >= spineItems.length - 1;
+      chapterLabel.textContent = sectionTitles[currentSpineIndex] || "";
     }
 
     async function goToChapter(index) {
       if (index < 0 || index >= spineItems.length) return;
       currentSpineIndex = index;
-      viewerEl.scrollTo({ top: 0, behavior: "instant" });
-      await rendition.display(spineItems[index].href);
       updateNavButtons();
+      viewerEl.scrollTop = 0;
+      await rendition.display(spineItems[index].href);
+      viewerEl.scrollTop = 0;
     }
 
     async function initReader() {
-      // Genera directamente el EPUB actualizado con la dedicatoria y los 4 poemas
-      const bookData = await createBookEpub();
-
+      const bookData = await createEmbeddedEpub();
       const blob = new Blob([bookData], { type: "application/epub+zip" });
       epubBlobUrl = URL.createObjectURL(blob);
 
@@ -627,38 +622,16 @@
         document.title = meta.title;
       }
 
-      const nav = await book.loaded.navigation;
-      const tocMap = {};
-      nav.toc.forEach(item => {
-        const cleanHref = item.href.split("#")[0];
-        tocMap[cleanHref] = item.label.trim();
+      tocList.innerHTML = "";
+      sectionTitles.forEach((title, idx) => {
         const li = document.createElement("li");
         li.className = "toc-item";
-        li.textContent = item.label.trim();
+        li.textContent = title;
         li.onclick = async () => {
-          const targetIdx = spineItems.findIndex(s => s.href.endsWith(cleanHref));
-          if (targetIdx !== -1) {
-            await goToChapter(targetIdx);
-          } else {
-            viewerEl.scrollTo({ top: 0, behavior: "instant" });
-            await rendition.display(item.href);
-          }
           toggleToc(false);
+          await goToChapter(idx);
         };
         tocList.appendChild(li);
-      });
-
-      rendition.on("relocated", (location) => {
-        const href = location.start.href.split("#")[0];
-        const foundIdx = spineItems.findIndex(s => s.href.endsWith(href));
-        if (foundIdx !== -1) {
-          currentSpineIndex = foundIdx;
-          updateNavButtons();
-        }
-        const matchedKey = Object.keys(tocMap).find(k => href.endsWith(k));
-        if (matchedKey) {
-          chapterLabel.textContent = tocMap[matchedKey];
-        }
       });
 
       rendition.hooks.content.register((contents) => {
@@ -708,7 +681,7 @@
       if (!epubBlobUrl) return;
       const a = document.createElement("a");
       a.href = epubBlobUrl;
-      a.download = "Versos-para-ti.epub";
+      a.download = "libro.epub";
       a.click();
     };
 
